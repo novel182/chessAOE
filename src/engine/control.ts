@@ -6,15 +6,9 @@
 //
 // * Pawns hit the two squares diagonally ahead. Knights and kings hit their
 //   usual squares. Kings count as attackers/defenders like any other piece.
-// * Bishops, rooks and queens slide until they hit the first piece; that
-//   square counts.
-// * Lined-up pieces (batteries) count. A slider continues "through" a piece
-//   of its own colour when that piece also hits along the same line:
-//     - a rook or queen on a rank/file,
-//     - a bishop or queen on a diagonal,
-//     - a pawn on its forward capture diagonal (the slider then reaches
-//       exactly one more square, the one the pawn captures on).
-//   Squares reached this way are marked `xray: true`.
+// * Bishops, rooks and queens slide until they hit the first piece, of either
+//   colour; that square counts and nothing behind it does. A piece lined up
+//   behind another (a battery) only counts once the one in front moves away.
 // * A piece pinned to its own king does not count, except along the pin line
 //   (between its king and the pinner, including capturing the pinner), where
 //   it can still legally move. Its other hits are kept in `pinnedAttackers`
@@ -47,8 +41,6 @@ export interface Attack {
   /** Square of the piece doing the attacking/defending. */
   from: number;
   piece: Piece;
-  /** True when the piece reaches the square through a friendly piece in front of it. */
-  xray: boolean;
 }
 
 export interface Pin {
@@ -135,23 +127,6 @@ export function computeControl(board: Board): Control {
     bucket[attack.piece.color].push(attack);
   };
 
-  /** Can a slider moving along `dir` continue through the friendly `piece` on `sq`? */
-  const passesThrough = (piece: Piece, sq: number, dir: Dir): boolean => {
-    if (!freeAlong(sq, dir)) return false;
-    switch (piece.type) {
-      case 'q':
-        return true;
-      case 'r':
-        return !isDiagonal(dir);
-      case 'b':
-        return isDiagonal(dir);
-      case 'p':
-        return isDiagonal(dir) && dir[1] === pawnForward(piece.color);
-      default:
-        return false; // knights and kings break the line
-    }
-  };
-
   board.forEach((piece, from) => {
     if (!piece) return;
     const f0 = fileOf(from);
@@ -160,29 +135,17 @@ export function computeControl(board: Board): Control {
     const step = (dir: Dir, counts: boolean) => {
       const f = f0 + dir[0];
       const r = r0 + dir[1];
-      if (onBoard(f, r)) record(toIndex(f, r), { from, piece, xray: false }, counts);
+      if (onBoard(f, r)) record(toIndex(f, r), { from, piece }, counts);
     };
 
     const slide = (dir: Dir) => {
       const counts = freeAlong(from, dir);
-      let xray = false;
       let f = f0 + dir[0];
       let r = r0 + dir[1];
       while (onBoard(f, r)) {
         const sq = toIndex(f, r);
-        record(sq, { from, piece, xray }, counts);
-        const occupant = board[sq];
-        if (occupant) {
-          if (occupant.color !== piece.color || !passesThrough(occupant, sq, dir)) break;
-          if (occupant.type === 'p') {
-            // A pawn only reaches one square further, so the battery does too.
-            const pf = f + dir[0];
-            const pr = r + dir[1];
-            if (onBoard(pf, pr)) record(toIndex(pf, pr), { from, piece, xray: true }, counts);
-            break;
-          }
-          xray = true;
-        }
+        record(sq, { from, piece }, counts);
+        if (board[sq]) break; // blocked: nothing behind the first piece is reached
         f += dir[0];
         r += dir[1];
       }

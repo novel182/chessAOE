@@ -21,7 +21,6 @@ function AttackList({ attacks, empty }: { attacks: Attack[]; empty: string }) {
           <span className="name">
             {capitalize(PIECE_NAMES[a.piece.type])} {squareName(a.from)}
           </span>
-          {a.xray && <span className="tag">lined up</span>}
         </li>
       ))}
     </ul>

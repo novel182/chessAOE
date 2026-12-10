@@ -14,9 +14,6 @@ function setup(fen: string) {
     /** Squares the counted `color` pieces come from, sorted. */
     from: (name: string, color: Color) =>
       sq(name).attackers[color].map((a) => squareName(a.from)).sort(),
-    /** Squares of counted `color` pieces that reach it through a friendly piece. */
-    xrays: (name: string, color: Color) =>
-      sq(name).attackers[color].filter((a) => a.xray).map((a) => squareName(a.from)).sort(),
     /** Squares of pinned `color` pieces that hit it but do not count. */
     pinned: (name: string, color: Color) =>
       sq(name).pinnedAttackers[color].map((a) => squareName(a.from)).sort(),
@@ -24,19 +21,18 @@ function setup(fen: string) {
 }
 
 describe('starting position', () => {
-  const { count, from, xrays } = setup(START);
+  const { count, from } = setup(START);
 
-  it('counts pawn and knight hits on the third rank, with bishops/queen behind pawns', () => {
-    expect(from('a3', 'w')).toEqual(['b1', 'b2', 'c1']); // c1 bishop behind b2 pawn
+  it('counts only pawn and knight hits on the third rank; bishops and queen are blocked by pawns', () => {
+    expect(from('a3', 'w')).toEqual(['b1', 'b2']);
     expect(from('c3', 'w')).toEqual(['b1', 'b2', 'd2']);
-    expect(from('d3', 'w')).toEqual(['c2', 'e2', 'f1']); // f1 bishop behind e2 pawn
-    expect(from('e3', 'w')).toEqual(['c1', 'd2', 'f2']); // c1 bishop behind d2 pawn
-    expect(from('f3', 'w')).toEqual(['d1', 'e2', 'g1', 'g2']); // d1 queen behind e2 pawn
-    expect(from('h3', 'w')).toEqual(['f1', 'g1', 'g2']);
-    expect(xrays('f3', 'w')).toEqual(['d1']);
+    expect(from('d3', 'w')).toEqual(['c2', 'e2']);
+    expect(from('e3', 'w')).toEqual(['d2', 'f2']);
+    expect(from('f3', 'w')).toEqual(['e2', 'g1', 'g2']);
+    expect(from('h3', 'w')).toEqual(['g1', 'g2']);
   });
 
-  it('does not reach past the square the pawn captures on', () => {
+  it('reaches nothing further up the board', () => {
     expect(count('g4', 'w')).toBe(0);
     expect(count('a4', 'w')).toBe(0);
   });
@@ -49,25 +45,25 @@ describe('starting position', () => {
   });
 
   it('is symmetric for black', () => {
-    expect(from('f6', 'b')).toEqual(['d8', 'e7', 'g7', 'g8']);
+    expect(from('f6', 'b')).toEqual(['e7', 'g7', 'g8']);
     expect(from('e7', 'b')).toEqual(['d8', 'e8', 'f8', 'g8']);
     expect(count('f6', 'w')).toBe(0);
     expect(count('f3', 'b')).toBe(0);
   });
 });
 
-describe('lined-up pieces (batteries)', () => {
-  it('counts doubled rooks', () => {
-    const { from, xrays } = setup('4k3/8/8/8/8/8/R7/R3K3 w - - 0 1');
-    expect(from('a5', 'w')).toEqual(['a1', 'a2']);
-    expect(xrays('a5', 'w')).toEqual(['a1']);
-    expect(from('a2', 'w')).toEqual(['a1']); // a1 defends a2
+describe('sliders stop at the first piece in the way', () => {
+  it('does not count the back rook of doubled rooks past the front one', () => {
+    const { from } = setup('4k3/8/8/8/8/8/R7/R3K3 w - - 0 1');
+    expect(from('a5', 'w')).toEqual(['a2']);
+    expect(from('a2', 'w')).toEqual(['a1']); // a1 still defends a2
   });
 
-  it('counts a queen behind a bishop all the way down the diagonal', () => {
+  it('does not count a queen behind a bishop past the bishop', () => {
     const { from } = setup('4k3/8/8/8/8/8/1B6/Q3K3 w - - 0 1');
-    expect(from('c3', 'w')).toEqual(['a1', 'b2']);
-    expect(from('h8', 'w')).toEqual(['a1', 'b2']);
+    expect(from('b2', 'w')).toEqual(['a1']);
+    expect(from('c3', 'w')).toEqual(['b2']);
+    expect(from('h8', 'w')).toEqual(['b2']);
   });
 
   it('does not let a bishop continue through a rook, or a rook through a bishop', () => {
@@ -77,10 +73,11 @@ describe('lined-up pieces (batteries)', () => {
     expect(second.from('c3', 'w')).toEqual([]);
   });
 
-  it('stops at the square the front pawn captures on', () => {
-    // a1 bishop, b2 pawn, c3 pawn: the bishop reaches c3 through b2 but not d4.
+  it('stops at a pawn in front of it', () => {
+    // a1 bishop, b2 pawn, c3 pawn: the bishop reaches b2 and nothing past it.
     const { from } = setup('4k3/8/8/8/8/2P5/1P6/B3K3 w - - 0 1');
-    expect(from('c3', 'w')).toEqual(['a1', 'b2']);
+    expect(from('b2', 'w')).toEqual(['a1']);
+    expect(from('c3', 'w')).toEqual(['b2']);
     expect(from('d4', 'w')).toEqual(['c3']);
   });
 
@@ -134,8 +131,8 @@ describe('pins', () => {
     expect(pinned('d3', 'w')).toEqual(['e2']);
   });
 
-  it('blocks a battery through a piece pinned on another line', () => {
-    // White rook e2 is pinned on the e-file, so the queen on a2 cannot use it along rank 2.
+  it('a pinned piece still blocks the line behind it', () => {
+    // White rook e2 is pinned on the e-file; the queen on a2 still stops at it.
     const { from } = setup('k7/4r3/8/8/8/8/Q3R3/4K3 w - - 0 1');
     expect(from('f2', 'w')).toEqual(['e1']);
     expect(from('e5', 'w')).toEqual(['e2']);
