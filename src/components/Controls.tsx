@@ -10,7 +10,6 @@ interface Props {
   onLoadFen: (fen: string) => string | null;
   me: Color;
   onMe: (c: Color) => void;
-  onFlip: () => void;
   status: string;
   canUndo: boolean;
   onUndo: () => void;
@@ -23,7 +22,7 @@ const SIDES: { value: Color; label: string }[] = [
   { value: 'b', label: 'Black' },
 ];
 
-export function Controls({ fen, onLoadFen, me, onMe, onFlip, status, canUndo, onUndo, onReset, onSetup }: Props) {
+export function Controls({ fen, onLoadFen, me, onMe, status, canUndo, onUndo, onReset, onSetup }: Props) {
   return (
     <div className="controls">
       <section>
@@ -59,9 +58,6 @@ export function Controls({ fen, onLoadFen, me, onMe, onFlip, status, canUndo, on
               </button>
             ))}
           </div>
-          <button type="button" className="plain" onClick={onFlip}>
-            Flip board
-          </button>
         </div>
       </section>
 

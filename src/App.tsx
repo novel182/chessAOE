@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import './App.css';
 import { type Board as BoardType, type Color, boardFromFen, boardToFen, opposite } from './engine/board';
 import { computeControl } from './engine/control';
@@ -58,6 +58,19 @@ export default function App() {
   );
 
   const bottom = flipped ? opposite(me) : me;
+  const flip = useCallback(() => setFlipped((f) => !f), []);
+
+  // F flips the board, unless the player is typing (e.g. in the FEN box).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      flip();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [flip]);
 
   const onPlayClick = (sq: number) => {
     if (selected !== null && targets.has(sq)) {
@@ -145,7 +158,18 @@ export default function App() {
               <PromotionPicker color={game.turn()} onPick={onPromote} onCancel={cancelPromotion} />
             )}
           </div>
-          <DisplaySwitch value={display} onChange={setDisplay} flatHeat={flatHeat} onFlatHeat={setFlatHeat} />
+          <div className="board-toolbar">
+            <DisplaySwitch value={display} onChange={setDisplay} flatHeat={flatHeat} onFlatHeat={setFlatHeat} />
+            <button
+              type="button"
+              className="plain"
+              onClick={flip}
+              aria-pressed={flipped}
+              title="Flip board (F)"
+            >
+              ⇅ Flip board
+            </button>
+          </div>
           <Legend display={display} />
         </div>
 
@@ -168,7 +192,6 @@ export default function App() {
               onLoadFen={onLoadFen}
               me={me}
               onMe={setMe}
-              onFlip={() => setFlipped((f) => !f)}
               status={statusText(game)}
               canUndo={moves.length > 0}
               onUndo={() => {
