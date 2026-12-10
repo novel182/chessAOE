@@ -1,0 +1,625 @@
+/* ---------- Layout ---------- */
+
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 24px 32px;
+}
+
+header {
+  margin-bottom: 16px;
+}
+
+header h1 {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+main {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.board-column {
+  flex: none;
+}
+
+aside {
+  flex: 1;
+  min-width: 300px;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---------- Board ---------- */
+
+.board {
+  --board: min(calc(100vh - 200px), calc(100vw - 500px), 680px);
+  --sq: calc(var(--board) / 8);
+  width: var(--board);
+  height: var(--board);
+  min-width: 320px;
+  min-height: 320px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  user-select: none;
+}
+
+.square {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  outline: none;
+}
+
+.square.light {
+  background: var(--light-square);
+}
+
+.square.dark {
+  background: var(--dark-square);
+}
+
+/* Glow behind outnumbered pieces. */
+.square.out-target::before,
+.square.out-danger::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.square.out-target::before {
+  background: radial-gradient(circle, rgba(47, 158, 68, 0.85) 0%, rgba(47, 158, 68, 0) 70%);
+}
+.square.out-danger::before {
+  background: radial-gradient(circle, rgba(224, 49, 49, 0.9) 0%, rgba(224, 49, 49, 0) 70%);
+}
+
+/* Pieces: one set of filled symbols, coloured here. */
+.piece {
+  position: relative;
+  z-index: 1;
+  font-family: 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', serif;
+  font-size: calc(var(--sq) * 0.78);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.piece.white {
+  color: #fdfdfd;
+  text-shadow:
+    -1px -1px 0 #222, 1px -1px 0 #222, -1px 1px 0 #222, 1px 1px 0 #222,
+    0 -1px 0 #222, 0 1px 0 #222, -1px 0 0 #222, 1px 0 0 #222;
+}
+
+.piece.black {
+  color: #1f1f1f;
+  text-shadow: 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+/* Pinned pieces get their own colour. */
+.piece.white.pinned {
+  color: #d0bfff;
+  text-shadow:
+    -1px -1px 0 #3b1f8a, 1px -1px 0 #3b1f8a, -1px 1px 0 #3b1f8a, 1px 1px 0 #3b1f8a,
+    0 -1px 0 #3b1f8a, 0 1px 0 #3b1f8a, -1px 0 0 #3b1f8a, 1px 0 0 #3b1f8a;
+}
+
+.piece.black.pinned {
+  color: #5f3dc4;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+/* Count badges: yours bottom-left, the enemy's top-right. */
+.badge {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--sq) * 0.3);
+  height: calc(var(--sq) * 0.3);
+  padding: 0 calc(var(--sq) * 0.05);
+  border-radius: 999px;
+  font-size: calc(var(--sq) * 0.2);
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-mine {
+  left: 5%;
+  bottom: 5%;
+}
+
+.badge-theirs {
+  right: 5%;
+  top: 5%;
+}
+
+.badge-mine {
+  background: var(--mine);
+}
+
+.badge-theirs {
+  background: var(--theirs);
+}
+
+.badge.static {
+  position: static;
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  font-size: 12px;
+  padding: 0 5px;
+}
+
+/* Coordinates: rank numbers top-left of the left column, file letters bottom-right of the bottom row. */
+.coord {
+  position: absolute;
+  font-size: calc(var(--sq) * 0.15);
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+.coord.rank { left: 4%; top: 4%; }
+.coord.file { right: 5%; bottom: 4%; }
+.square.light .coord { color: var(--dark-square); }
+.square.dark .coord { color: var(--light-square); }
+
+/* The inspected square and the pieces that hit it. */
+.square.focus {
+  box-shadow: inset 0 0 0 4px var(--focus);
+}
+/* Moving: the picked-up piece and where it can go. */
+.square.selected::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(255, 221, 0, 0.55);
+}
+.target {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.35);
+}
+.target.capture {
+  width: 92%;
+  height: 92%;
+  background: transparent;
+  border: calc(var(--sq) * 0.07) solid rgba(20, 20, 20, 0.35);
+}
+.square.hl-mine {
+  box-shadow: inset 0 0 0 4px var(--mine);
+}
+.square.hl-theirs {
+  box-shadow: inset 0 0 0 4px var(--theirs);
+}
+.square.hl-pinned {
+  box-shadow: inset 0 0 0 4px var(--pinned);
+}
+.square:focus-visible {
+  box-shadow: inset 0 0 0 4px var(--focus);
+}
+
+/* ---------- Legend ---------- */
+
+.legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.swatch.out-target { background: radial-gradient(circle, var(--mine) 30%, transparent 75%); }
+.swatch.out-danger { background: radial-gradient(circle, var(--theirs) 30%, transparent 75%); }
+.swatch.pinned { background: var(--pinned); }
+
+/* ---------- Side panel ---------- */
+
+.controls,
+.details {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.controls section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.controls h2,
+.details h3 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  overflow: hidden;
+  align-self: flex-start;
+}
+
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--panel-border);
+}
+
+.segmented button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.segmented button.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+button.plain {
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button.plain:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+textarea {
+  width: 100%;
+  background: #15171c;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+textarea {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  resize: vertical;
+}
+
+.error {
+  color: #ff8787;
+  font-size: 13px;
+}
+
+/* ---------- Square details ---------- */
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.details h2 {
+  font-size: 17px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.details h3 {
+  margin-top: 6px;
+}
+
+.details h3.mine-heading { color: #69db7c; }
+.details h3.theirs-heading { color: #ff8787; }
+.details h3.pinned-heading { color: #b197fc; }
+
+.tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--muted);
+}
+
+.attack-list,
+.pin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attack-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mini-piece {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--light-square);
+  font-family: 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', serif;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.mini-piece.white {
+  color: #fdfdfd;
+  text-shadow: -1px -1px 0 #222, 1px -1px 0 #222, -1px 1px 0 #222, 1px 1px 0 #222;
+}
+
+.mini-piece.black {
+  color: #1f1f1f;
+}
+
+.pin-list li {
+  font-size: 14px;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 900px) {
+  main {
+    flex-direction: column;
+  }
+
+  .board {
+    --board: min(calc(100vw - 48px), 640px);
+  }
+
+  aside {
+    max-width: none;
+    width: 100%;
+  }
+}
+
+/* ---------- Game status ---------- */
+
+.status {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+button.plain:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------- Setup mode ---------- */
+
+.palette {
+  display: flex;
+  gap: 4px;
+}
+
+.palette-piece {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--light-square);
+  cursor: pointer;
+  font-family: 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', serif;
+  font-size: 36px;
+  line-height: 1;
+}
+
+.palette-piece.white {
+  color: #fdfdfd;
+  text-shadow: -1px -1px 0 #222, 1px -1px 0 #222, -1px 1px 0 #222, 1px 1px 0 #222;
+}
+
+.palette-piece.black {
+  color: #1f1f1f;
+}
+
+.palette-piece.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+button.plain.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button.primary {
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary:hover {
+  filter: brightness(1.1);
+}
+
+/* ---------- Count display: switch and heatmap ---------- */
+
+.display-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+/* Heatmap: green where you have more pieces on a square, red where the enemy does. */
+.heat {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.heat-mine.s1 { background: rgba(47, 158, 68, 0.25); }
+.heat-mine.s2 { background: rgba(47, 158, 68, 0.42); }
+.heat-mine.s3 { background: rgba(47, 158, 68, 0.58); }
+.heat-mine.s4 { background: rgba(47, 158, 68, 0.72); }
+.heat-theirs.s1 { background: rgba(224, 49, 49, 0.25); }
+.heat-theirs.s2 { background: rgba(224, 49, 49, 0.42); }
+.heat-theirs.s3 { background: rgba(224, 49, 49, 0.58); }
+.heat-theirs.s4 { background: rgba(224, 49, 49, 0.72); }
+
+.swatch.heat-mine { border-radius: 3px; background: rgba(47, 158, 68, 0.72); }
+.swatch.heat-theirs { border-radius: 3px; background: rgba(224, 49, 49, 0.72); }
+
+/* ---------- Promotion picker ---------- */
+
+.board-wrap {
+  position: relative;
+  width: fit-content;
+}
+
+.promotion-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 4px;
+}
+
+.promotion-picker {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.promotion-picker p {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.promotion-choices {
+  display: flex;
+  gap: 6px;
+}
+
+.promotion-choice {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: var(--light-square);
+  cursor: pointer;
+  font-family: 'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', serif;
+  font-size: 52px;
+  line-height: 1;
+}
+
+.promotion-choice:hover,
+.promotion-choice:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.promotion-choice.white {
+  color: #fdfdfd;
+  text-shadow: -1px -1px 0 #222, 1px -1px 0 #222, -1px 1px 0 #222, 1px 1px 0 #222;
+}
+
+.promotion-choice.black {
+  color: #1f1f1f;
+}
+
+/* Heatmap with a single shade: just who has more, not by how much. */
+.heat-mine.flat { background: rgba(47, 158, 68, 0.5); }
+.heat-theirs.flat { background: rgba(224, 49, 49, 0.5); }
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.checkbox input {
+  margin: 0;
+  accent-color: var(--accent);
+}
